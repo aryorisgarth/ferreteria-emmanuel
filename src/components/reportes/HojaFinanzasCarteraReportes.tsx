@@ -32,7 +32,8 @@ export function HojaFinanzasCarteraReportes({
     );
   }
 
-  if (reporteId === "cuentas_cobrar" && cuentasPorCobrar) {
+  if (reporteId === "cuentas_cobrar") {
+    const cuentas: any[] = cuentasPorCobrar?.cuentas || (Array.isArray(cuentasPorCobrar) ? cuentasPorCobrar : (cuentasPorCobrar?.clientes || []));
     return (
       <div className="w-full overflow-x-auto print:overflow-visible">
         <table className="tabla-reporte-institucional w-full border-collapse border border-black font-sans text-[10px]">
@@ -47,23 +48,28 @@ export function HojaFinanzasCarteraReportes({
             </tr>
           </thead>
           <tbody className="bg-transparent text-black text-[10px]">
-            {cuentasPorCobrar.cuentas.map((c: any) => (
-              <tr key={c.facturaId}>
-                <td className="border border-black py-1 px-1 text-center font-mono font-bold">{c.numero}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{c.fecha}</td>
-                <td className="border border-black py-1 px-2 text-left">{c.cliente}</td>
-                <td className="border border-black py-1 px-1 text-center">{c.creadoPor}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono">{numero(c.total)}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono text-blue-700 font-bold">{numero(c.saldoPendiente)}</td>
-              </tr>
-            ))}
+            {cuentas.length === 0 ? (
+              <tr><td colSpan={6} className="border border-black py-4 text-center text-slate-500">No hay cuentas por cobrar pendientes.</td></tr>
+            ) : (
+              cuentas.map((c: any, idx: number) => (
+                <tr key={c.facturaId || c.id || idx}>
+                  <td className="border border-black py-1 px-1 text-center font-mono font-bold">{c.numero || `FAC-${c.id?.slice(0, 6)}`}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{c.fecha || "—"}</td>
+                  <td className="border border-black py-1 px-2 text-left">{c.cliente || c.nombre}</td>
+                  <td className="border border-black py-1 px-1 text-center">{c.creadoPor || "Cajero"}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono">{numero(c.total || c.saldoPendiente || 0)}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono text-blue-700 font-bold">{numero(c.saldoPendiente || 0)}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
     );
   }
 
-  if (reporteId === "cuentas_pagar" && cuentasPorPagar) {
+  if (reporteId === "cuentas_pagar") {
+    const cuentas: any[] = cuentasPorPagar?.cuentas || (Array.isArray(cuentasPorPagar) ? cuentasPorPagar : []);
     return (
       <div className="w-full overflow-x-auto print:overflow-visible">
         <table className="tabla-reporte-institucional w-full border-collapse border border-black font-sans text-[10px]">
@@ -80,18 +86,22 @@ export function HojaFinanzasCarteraReportes({
             </tr>
           </thead>
           <tbody className="bg-transparent text-black text-[10px]">
-            {cuentasPorPagar.cuentas.map((c: any) => (
-              <tr key={c.compraId}>
-                <td className="border border-black py-1 px-1 text-center font-mono font-bold">{c.numero}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{c.facturaProveedor || "N/A"}</td>
-                <td className="border border-black py-1 px-2 text-left">{c.proveedor}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{c.fecha}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{c.fechaVencimiento}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono">{numero(c.total)}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono text-emerald-700">{numero(c.totalAbonado)}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono text-rose-700 font-bold">{numero(c.saldoPendiente)}</td>
-              </tr>
-            ))}
+            {cuentas.length === 0 ? (
+              <tr><td colSpan={8} className="border border-black py-4 text-center text-slate-500">No hay cuentas por pagar pendientes.</td></tr>
+            ) : (
+              cuentas.map((c: any, idx: number) => (
+                <tr key={c.compraId || c.id || idx}>
+                  <td className="border border-black py-1 px-1 text-center font-mono font-bold">{c.numero}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{c.facturaProveedor || "N/A"}</td>
+                  <td className="border border-black py-1 px-2 text-left">{c.proveedor}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{c.fecha}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{c.fechaVencimiento || "N/A"}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono">{numero(c.total || 0)}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono text-emerald-700">{numero(c.totalAbonado || 0)}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono text-rose-700 font-bold">{numero(c.saldoPendiente || 0)}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

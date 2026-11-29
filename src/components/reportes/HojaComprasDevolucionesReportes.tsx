@@ -16,7 +16,8 @@ export function HojaComprasDevolucionesReportes({
   devoluciones,
   simbolo,
 }: HojaComprasDevolucionesReportesProps) {
-  if (reporteId === "compras_proveedor" && comprasProveedor) {
+  if (reporteId === "compras_proveedor") {
+    const proveedores: any[] = Array.isArray(comprasProveedor) ? comprasProveedor : (comprasProveedor?.proveedores || []);
     return (
       <div className="w-full overflow-x-auto print:overflow-visible">
         <table className="tabla-reporte-institucional w-full border-collapse border border-black font-sans text-[10px]">
@@ -29,21 +30,27 @@ export function HojaComprasDevolucionesReportes({
             </tr>
           </thead>
           <tbody className="bg-transparent text-black text-[10px]">
-            {comprasProveedor.proveedores.map((p: any) => (
-              <tr key={p.proveedor}>
-                <td className="border border-black py-1 px-2 text-left font-bold">{p.proveedor}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{p.cantidadCompras}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono font-bold">{numero(p.totalComprado)}</td>
-                <td className="border border-black py-1 px-1 text-right font-mono text-rose-700 font-bold">{numero(p.saldoPendiente)}</td>
-              </tr>
-            ))}
+            {proveedores.length === 0 ? (
+              <tr><td colSpan={4} className="border border-black py-4 text-center text-slate-500">No hay compras registradas por proveedor.</td></tr>
+            ) : (
+              proveedores.map((p: any, idx: number) => (
+                <tr key={p.proveedor || idx}>
+                  <td className="border border-black py-1 px-2 text-left font-bold">{p.proveedor}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{p.cantidadCompras ?? p.totalCompras ?? 0}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono font-bold">{numero(p.totalComprado ?? p.montoTotal ?? 0)}</td>
+                  <td className="border border-black py-1 px-1 text-right font-mono text-rose-700 font-bold">{numero(p.saldoPendiente ?? p.saldoTotalPendiente ?? 0)}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
     );
   }
 
-  if (reporteId === "devoluciones" && devoluciones) {
+  if (reporteId === "devoluciones") {
+    const devCli: any[] = devoluciones?.devolucionesClientes || [];
+    const devProv: any[] = devoluciones?.devolucionesProveedores || [];
     return (
       <div className="w-full space-y-6">
         <div>
@@ -61,17 +68,21 @@ export function HojaComprasDevolucionesReportes({
               </tr>
             </thead>
             <tbody className="bg-transparent text-black text-[10px]">
-              {devoluciones.devolucionesClientes.map((d: any) => (
-                <tr key={d.id}>
-                  <td className="border border-black py-1 px-1 text-center font-mono font-bold">{d.numero}</td>
-                  <td className="border border-black py-1 px-1 text-center font-mono">{d.fecha}</td>
-                  <td className="border border-black py-1 px-2 text-left">{d.cliente}</td>
-                  <td className="border border-black py-1 px-1 text-center font-mono">{d.facturaNumero}</td>
-                  <td className="border border-black py-1 px-2 text-left">{d.motivo}</td>
-                  <td className="border border-black py-1 px-1 text-center">{d.metodoReintegro}</td>
-                  <td className="border border-black py-1 px-1 text-right font-mono font-bold text-rose-700">{numero(d.totalReintegro)}</td>
-                </tr>
-              ))}
+              {devCli.length === 0 ? (
+                <tr><td colSpan={7} className="border border-black py-4 text-center text-slate-500">No hay devoluciones de clientes registradas.</td></tr>
+              ) : (
+                devCli.map((d: any, idx: number) => (
+                  <tr key={d.id || idx}>
+                    <td className="border border-black py-1 px-1 text-center font-mono font-bold">{d.numero}</td>
+                    <td className="border border-black py-1 px-1 text-center font-mono">{d.fecha}</td>
+                    <td className="border border-black py-1 px-2 text-left">{d.cliente}</td>
+                    <td className="border border-black py-1 px-1 text-center font-mono">{d.facturaNumero || "N/A"}</td>
+                    <td className="border border-black py-1 px-2 text-left">{d.motivo}</td>
+                    <td className="border border-black py-1 px-1 text-center">{d.metodoReintegro || "EFECTIVO"}</td>
+                    <td className="border border-black py-1 px-1 text-right font-mono font-bold text-rose-700">{numero(d.totalReintegro ?? d.total ?? 0)}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -89,15 +100,19 @@ export function HojaComprasDevolucionesReportes({
               </tr>
             </thead>
             <tbody className="bg-transparent text-black text-[10px]">
-              {devoluciones.devolucionesProveedores.map((d: any) => (
-                <tr key={d.id}>
-                  <td className="border border-black py-1 px-1 text-center font-mono font-bold">{d.numero}</td>
-                  <td className="border border-black py-1 px-1 text-center font-mono">{d.fecha}</td>
-                  <td className="border border-black py-1 px-2 text-left">{d.proveedor}</td>
-                  <td className="border border-black py-1 px-2 text-left">{d.motivo}</td>
-                  <td className="border border-black py-1 px-1 text-right font-mono font-bold text-emerald-700">{numero(d.total)}</td>
-                </tr>
-              ))}
+              {devProv.length === 0 ? (
+                <tr><td colSpan={5} className="border border-black py-4 text-center text-slate-500">No hay devoluciones a proveedores registradas.</td></tr>
+              ) : (
+                devProv.map((d: any, idx: number) => (
+                  <tr key={d.id || idx}>
+                    <td className="border border-black py-1 px-1 text-center font-mono font-bold">{d.numero}</td>
+                    <td className="border border-black py-1 px-1 text-center font-mono">{d.fecha}</td>
+                    <td className="border border-black py-1 px-2 text-left">{d.proveedor}</td>
+                    <td className="border border-black py-1 px-2 text-left">{d.motivo}</td>
+                    <td className="border border-black py-1 px-1 text-right font-mono font-bold text-emerald-700">{numero(d.total || 0)}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

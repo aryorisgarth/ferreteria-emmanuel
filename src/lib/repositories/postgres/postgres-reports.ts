@@ -3,7 +3,7 @@ import type { FiltroReporte } from "@/lib/inventory/engine";
 import type { SqlExecutor } from "./client";
 
 export class PostgresReportsService {
-  constructor(private executor: SqlExecutor) {}
+  constructor(private executor: SqlExecutor) { }
 
   async resumen(fechaODias?: string | number) {
     const ahora = new Date();
@@ -21,14 +21,14 @@ export class PostgresReportsService {
         COALESCE(SUM(CASE WHEN estado = 'PAGADA' THEN total ELSE 0 END), 0)::float as "cobradoHoy",
         COALESCE(SUM(costo_total_venta), 0)::float as "costoHoy"
       FROM facturas
-      WHERE anulada = false AND fecha::date = $1::date;
+      WHERE anulada = false AND fecha = $1;
       `,
       [fecha]
     );
 
     // Gastos del día
     const gDiaRes = await this.executor.query(
-      `SELECT COALESCE(SUM(monto), 0)::float as "gastosHoy" FROM gastos WHERE fecha::date = $1::date;`,
+      `SELECT COALESCE(SUM(monto), 0)::float as "gastosHoy" FROM gastos WHERE fecha = $1;`,
       [fecha]
     );
 
@@ -42,21 +42,21 @@ export class PostgresReportsService {
         COALESCE(SUM(CASE WHEN estado = 'PAGADA' THEN total ELSE 0 END), 0)::float as "cobradoMes",
         COALESCE(SUM(costo_total_venta), 0)::float as "costoMes"
       FROM facturas
-      WHERE anulada = false AND to_char(fecha, 'YYYY-MM') = $1;
+      WHERE anulada = false AND fecha LIKE $1;
       `,
-      [prefijoMes]
+      [`${prefijoMes}%`]
     );
 
     // Gastos del mes
     const gMesRes = await this.executor.query(
-      `SELECT COALESCE(SUM(monto), 0)::float as "gastosMes" FROM gastos WHERE to_char(fecha, 'YYYY-MM') = $1;`,
-      [prefijoMes]
+      `SELECT COALESCE(SUM(monto), 0)::float as "gastosMes" FROM gastos WHERE fecha LIKE $1;`,
+      [`${prefijoMes}%`]
     );
 
     // Cuentas por cobrar (facturas a crédito EMITIDAS no saldadas)
     const cxcRes = await this.executor.query(
       `
-      SELECT COALESCE(SUM(total), 0)::float as "porCobrar"
+      SELECT COALESCE(SUM(saldo_pendiente), 0)::float as "porCobrar"
       FROM facturas
       WHERE anulada = false AND forma_pago = 'CREDITO' AND estado = 'EMITIDA';
       `
@@ -102,13 +102,11 @@ export class PostgresReportsService {
     const cajaRes = await this.executor.query(
       `
       SELECT 
-        id, numero, usuario, fecha_apertura as "fechaApertura", fecha_cierre as "fechaCierre",
-        monto_inicial::float as "montoInicial", monto_final_real::float as "montoFinalReal",
-        diferencia::float, total_ventas_efectivo::float as "totalVentasEfectivo",
-        total_ventas_transferencia::float as "totalVentasTransferencia",
+        id, usuario, fecha_apertura as "fechaApertura", fondo_inicial::float as "montoInicial",
+        total_ventas_efectivo::float as "totalVentasEfectivo", total_ventas_transferencia::float as "totalVentasTransferencia",
         total_ventas_tarjeta::float as "totalVentasTarjeta", total_ventas_credito::float as "totalVentasCredito",
-        total_ingresos_extra::float as "totalIngresosExtra", total_egresos::float as "totalEgresos",
-        estado, notas
+        total_ingresos::float as "totalIngresos", total_egresos::float as "totalEgresos", total_esperado::float as "totalEsperado",
+        estado
       FROM turnos_caja
       WHERE estado = 'ABIERTO'
       ORDER BY fecha_apertura DESC LIMIT 1;
@@ -118,7 +116,7 @@ export class PostgresReportsService {
     // Compras recientes
     const cmpRecientesRes = await this.executor.query(
       `
-      SELECT id, numero, fecha, proveedor as "proveedorNombre", total, estado_pago as "estadoPago"
+      SELECT id, numero, fecha, proveedor_nombre as "proveedorNombre", total, estado_pago as "estadoPago"
       FROM compras
       WHERE anulada = false
       ORDER BY fecha DESC LIMIT 5;
@@ -271,17 +269,48 @@ export class PostgresReportsService {
     );
 
     const facturas = res.rows;
-    const totalVentas = facturas.reduce((sum, f) => sum + f.total, 0);
-    const totalCostos = facturas.reduce((sum, f) => sum + (f.costoTotalVenta || 0), 0);
-    const utilidadBruta = totalVentas - totalCostos;
+    const renglones = facturas.map((f: any) => {
+      const costo = f.costoTotalVenta || 0;
+      const subtotal = f.subtotal || 0;
+      const total = f.total || 0;
+      const utilidadBruta = subtotal - costo;
+      const margenPorcentaje = subtotal > 0 ? Math.round((utilidadBruta / subtotal) * 100) : 0;
+      return {
+        facturaId: f.id,
+        numero: f.numero,
+        cliente: f.cliente,
+        fecha: f.fecha ? f.fecha.toString().slice(0, 10) : "",
+        subtotal,
+        descuento: f.descuento || 0,
+        iva: f.iva || 0,
+        total,
+        costoVenta: costo,
+        utilidadBruta,
+        margenPorcentaje,
+        formaPago: f.formaPago,
+        creadoPor: f.creadoPor || "Cajero",
+      };
+    });
+    const totalSubtotal = renglones.reduce((sum: number, r: any) => sum + r.subtotal, 0);
+    const totalCostoVenta = renglones.reduce((sum: number, r: any) => sum + r.costoVenta, 0);
+    const totalUtilidadBruta = totalSubtotal - totalCostoVenta;
+    const totalVendido = renglones.reduce((sum: number, r: any) => sum + r.total, 0);
 
     return {
+      desde: filtro.desde || "",
+      hasta: filtro.hasta || "",
       facturas,
+      renglones,
       resumen: {
+        totalFacturas: facturas.length,
         totalOperaciones: facturas.length,
-        totalVentas,
-        totalCostos,
-        utilidadBruta,
+        totalSubtotal,
+        totalVentas: totalVendido,
+        totalCostoVenta,
+        totalCostos: totalCostoVenta,
+        totalUtilidadBruta,
+        utilidadBruta: totalUtilidadBruta,
+        margenPromedio: totalSubtotal > 0 ? Math.round((totalUtilidadBruta / totalSubtotal) * 100) : 0,
       },
     };
   }
@@ -319,7 +348,34 @@ export class PostgresReportsService {
       params
     );
 
-    return res.rows;
+    const productos = res.rows.map((p: any) => {
+      const monto = p.montoTotalVendido || 0;
+      const costo = p.costoTotal || 0;
+      const utilidad = monto - costo;
+      const margen = monto > 0 ? Math.round((utilidad / monto) * 100) : 0;
+      return {
+        productoId: p.productoId,
+        codigo: p.codigo,
+        nombre: p.nombre,
+        categoria: p.categoria,
+        unidadesVendidas: p.cantidadVendida || 0,
+        cantidadVendida: p.cantidadVendida || 0,
+        montoTotalVendido: monto,
+        costoTotalHistorico: costo,
+        costoTotal: costo,
+        utilidadBruta: utilidad,
+        margenPorcentaje: margen,
+      };
+    });
+
+    return {
+      desde: filtro.desde || "",
+      hasta: filtro.hasta || "",
+      productos,
+      totalUnidades: productos.reduce((s: number, p: any) => s + p.unidadesVendidas, 0),
+      totalMonto: productos.reduce((s: number, p: any) => s + p.montoTotalVendido, 0),
+      totalUtilidad: productos.reduce((s: number, p: any) => s + p.utilidadBruta, 0),
+    };
   }
 
   async reporteVentasCajero(filtro: FiltroReporte = {}) {
@@ -341,17 +397,36 @@ export class PostgresReportsService {
       `
       SELECT 
         creado_por as cajero,
-        COUNT(id) as "totalOperaciones",
-        COALESCE(SUM(total), 0)::float as "montoTotal"
+        COUNT(id)::int as "cantidadFacturas",
+        COALESCE(SUM(total), 0)::float as "totalVendido",
+        COALESCE(SUM(CASE WHEN forma_pago = 'EFECTIVO' THEN total ELSE 0 END), 0)::float as efectivo,
+        COALESCE(SUM(CASE WHEN forma_pago = 'TRANSFERENCIA' THEN total ELSE 0 END), 0)::float as transferencia,
+        COALESCE(SUM(CASE WHEN forma_pago = 'TARJETA' THEN total ELSE 0 END), 0)::float as tarjeta,
+        COALESCE(SUM(CASE WHEN forma_pago = 'CREDITO' THEN total ELSE 0 END), 0)::float as credito
       FROM facturas
       ${where}
       GROUP BY creado_por
-      ORDER BY "montoTotal" DESC;
+      ORDER BY "totalVendido" DESC;
     `,
       params
     );
 
-    return res.rows;
+    const cajeros = res.rows.map((c: any) => ({
+      cajero: c.cajero || "Cajero",
+      cantidadFacturas: c.cantidadFacturas || 0,
+      totalVendido: c.totalVendido || 0,
+      ticketPromedio: c.cantidadFacturas > 0 ? Math.round((c.totalVendido / c.cantidadFacturas) * 100) / 100 : 0,
+      efectivo: c.efectivo || 0,
+      transferencia: c.transferencia || 0,
+      tarjeta: c.tarjeta || 0,
+      credito: c.credito || 0,
+    }));
+
+    return {
+      cajeros,
+      totalVentas: cajeros.reduce((s: number, c: any) => s + c.totalVendido, 0),
+      totalFacturas: cajeros.reduce((s: number, c: any) => s + c.cantidadFacturas, 0),
+    };
   }
 
   async reporteVentasMedioPago(filtro: FiltroReporte = {}) {
@@ -383,7 +458,32 @@ export class PostgresReportsService {
       params
     );
 
-    return res.rows;
+    const medios: Record<string, { cantidad: number; total: number; porcentaje: number }> = {
+      EFECTIVO: { cantidad: 0, total: 0, porcentaje: 0 },
+      TRANSFERENCIA: { cantidad: 0, total: 0, porcentaje: 0 },
+      TARJETA: { cantidad: 0, total: 0, porcentaje: 0 },
+      CREDITO: { cantidad: 0, total: 0, porcentaje: 0 },
+      MIXTO: { cantidad: 0, total: 0, porcentaje: 0 },
+    };
+    let granTotal = 0;
+    for (const r of res.rows) {
+      const fp = r.formaPago || "EFECTIVO";
+      const total = r.montoTotal || 0;
+      const cant = parseInt(r.totalOperaciones || "0", 10);
+      if (!medios[fp]) medios[fp] = { cantidad: 0, total: 0, porcentaje: 0 };
+      medios[fp].cantidad = cant;
+      medios[fp].total = total;
+      granTotal += total;
+    }
+    for (const k of Object.keys(medios)) {
+      medios[k].porcentaje = granTotal > 0 ? Math.round((medios[k].total / granTotal) * 100) : 0;
+    }
+
+    return {
+      medios,
+      totalGeneral: granTotal,
+      totalOperaciones: res.rows.reduce((s: number, r: any) => s + parseInt(r.totalOperaciones || "0", 10), 0),
+    };
   }
 
   async reporteComprasProveedor(filtro: FiltroReporte = {}) {
@@ -416,12 +516,25 @@ export class PostgresReportsService {
       params
     );
 
-    return res.rows;
+    const proveedores = res.rows.map((p: any) => ({
+      proveedor: p.proveedor || "Proveedor",
+      cantidadCompras: parseInt(p.totalCompras || "0", 10),
+      totalComprado: p.montoTotal || 0,
+      saldoPendiente: p.saldoTotalPendiente || 0,
+    }));
+
+    return {
+      proveedores,
+      totalCompradoGlobal: proveedores.reduce((s: number, p: any) => s + p.totalComprado, 0),
+      totalSaldoPendienteGlobal: proveedores.reduce((s: number, p: any) => s + p.saldoPendiente, 0),
+    };
   }
 
   async reporteDevoluciones(filtro: FiltroReporte = {}) {
     const devCliRes = await this.executor.query(`
-      SELECT id, numero, factura_numero as "facturaNumero", cliente, fecha, total_reintegro::float as total, motivo
+      SELECT id, numero, factura_numero as "facturaNumero", cliente, fecha,
+             COALESCE(total_reintegro, total, 0)::float as "totalReintegro",
+             COALESCE(metodo_reintegro, 'EFECTIVO') as "metodoReintegro", motivo
       FROM devoluciones_cliente
       ORDER BY fecha DESC;
     `);
@@ -433,8 +546,14 @@ export class PostgresReportsService {
     `);
 
     return {
-      devolucionesClientes: devCliRes.rows,
-      devolucionesProveedores: devProvRes.rows,
+      devolucionesClientes: devCliRes.rows.map((d: any) => ({
+        ...d,
+        fecha: d.fecha ? d.fecha.toString().slice(0, 10) : "",
+      })),
+      devolucionesProveedores: devProvRes.rows.map((d: any) => ({
+        ...d,
+        fecha: d.fecha ? d.fecha.toString().slice(0, 10) : "",
+      })),
     };
   }
 
@@ -476,8 +595,14 @@ export class PostgresReportsService {
       ORDER BY fecha_vencimiento ASC NULLS LAST;
     `);
 
-    const cuentas = res.rows;
-    const totalSaldoPendiente = cuentas.reduce((s, c) => s + c.saldoPendiente, 0);
+    const cuentas = res.rows.map((c: any) => ({
+      ...c,
+      compraId: c.id,
+      fecha: c.fecha ? c.fecha.toString().slice(0, 10) : "",
+      fechaVencimiento: c.fechaVencimiento ? c.fechaVencimiento.toString().slice(0, 10) : "N/A",
+      totalAbonado: Math.max(0, (c.total || 0) - (c.saldoPendiente || 0)),
+    }));
+    const totalSaldoPendiente = cuentas.reduce((s: number, c: any) => s + c.saldoPendiente, 0);
 
     return { cuentas, totalSaldoPendiente };
   }
@@ -485,36 +610,53 @@ export class PostgresReportsService {
   async reporteCuentasPorCobrar() {
     const res = await this.executor.query(`
       SELECT 
-        id, nombre, identificacion, telefono,
-        limite_credito::float as "limiteCredito", saldo_pendiente::float as "saldoPendiente",
-        dias_credito as "diasCredito"
-      FROM clientes
-      WHERE activo = true AND saldo_pendiente > 0
-      ORDER BY saldo_pendiente DESC;
+        id as "facturaId", numero, cliente, cliente_id as "clienteId",
+        fecha, total::float, COALESCE(saldo_pendiente, total)::float as "saldoPendiente",
+        creado_por as "creadoPor"
+      FROM facturas
+      WHERE anulada = false AND forma_pago = 'CREDITO' AND estado = 'EMITIDA'
+      ORDER BY fecha DESC;
     `);
 
-    const clientes = res.rows;
-    const totalPorCobrar = clientes.reduce((s, c) => s + c.saldoPendiente, 0);
+    const cuentas = res.rows.map((c: any) => ({
+      ...c,
+      fecha: c.fecha ? c.fecha.toString().slice(0, 10) : "",
+    }));
 
-    return { clientes, totalPorCobrar };
+    return {
+      cuentas,
+      totalPorCobrar: cuentas.reduce((s: number, c: any) => s + (c.saldoPendiente || c.total || 0), 0),
+      cantidadCuentas: cuentas.length,
+    };
   }
 
   async reporteCajaTurnos(filtro: FiltroReporte = {}) {
     const res = await this.executor.query(`
       SELECT 
         id, numero, usuario, fecha_apertura as "fechaApertura", fecha_cierre as "fechaCierre",
-        monto_inicial::float as "montoInicial", monto_final_real::float as "montoFinalReal",
+        monto_inicial::float as "montoInicial", monto_final_real::float as "montoRealCierre",
         diferencia::float, total_ventas_efectivo::float as "totalVentasEfectivo",
         total_ventas_transferencia::float as "totalVentasTransferencia",
         total_ventas_tarjeta::float as "totalVentasTarjeta",
         total_ingresos_extra::float as "totalIngresosExtra",
-        total_egresos::float as "totalEgresos", estado
+        total_egresos::float as "totalEgresos",
+        COALESCE(monto_inicial + total_ventas_efectivo + total_ingresos_extra - total_egresos, 0)::float as "montoEsperado",
+        estado
       FROM turnos_caja
       ORDER BY fecha_apertura DESC
       LIMIT 50;
     `);
 
-    return res.rows;
+    const turnos = res.rows.map((t: any) => ({
+      ...t,
+      fechaApertura: t.fechaApertura ? t.fechaApertura.toString().slice(0, 16).replace("T", " ") : "",
+      fechaCierre: t.fechaCierre ? t.fechaCierre.toString().slice(0, 16).replace("T", " ") : null,
+    }));
+
+    return {
+      turnos,
+      totalTurnos: turnos.length,
+    };
   }
 
   async reporteAuditoria(filtro: FiltroReporte = {}) {
@@ -524,7 +666,16 @@ export class PostgresReportsService {
       ORDER BY creado_en DESC
       LIMIT 100;
     `);
-    return res.rows;
+
+    return res.rows.map((r: any) => ({
+      id: r.id,
+      fecha: r.creadoEn ? r.creadoEn.toString().slice(0, 10) : "",
+      tipo: r.modulo || r.accion || "OPERACION",
+      referencia: r.entidadId ? `${r.entidad || ""}: ${r.entidadId}` : (r.entidad || "LOG"),
+      responsable: r.usuario || "Sistema",
+      descripcion: r.detalles || r.accion || "Operación registrada",
+      montoOImpacto: "Registrado",
+    }));
   }
 
   async generarRespaldo() {
