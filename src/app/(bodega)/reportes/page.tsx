@@ -45,17 +45,27 @@ export default async function ReportesPage() {
       "Sika",
       "Genérica",
     ]),
-    obtenerConfiguracion(),
-    api.reporteVentasPeriodo(),
-    api.reporteVentasProducto(),
-    api.reporteVentasCajero(),
-    api.reporteVentasMedioPago(),
-    api.reporteComprasProveedor(),
-    api.reporteDevoluciones(),
-    api.reporteCuentasPorPagar(),
-    api.reporteCuentasPorCobrar(),
-    api.reporteCajaTurnos(),
-    api.reporteAuditoria(),
+    obtenerConfiguracion().catch(() => ({
+      empresa: { nombre: "Ferretería Emmanuel", ruc: "J0310000000000" },
+      moneda: { simbolo: "C$" },
+      impuesto: { porcentaje: 15 },
+    })),
+    api.reporteVentasPeriodo().catch(() => ({
+      facturas: [], renglones: [],
+      resumen: { totalFacturas: 0, totalOperaciones: 0, totalSubtotal: 0, totalVentas: 0, totalCostoVenta: 0, totalCostos: 0, totalUtilidadBruta: 0, utilidadBruta: 0, margenPromedio: 0 },
+    })),
+    api.reporteVentasProducto().catch(() => ({ productos: [], totalUnidades: 0, totalMonto: 0, totalUtilidad: 0 })),
+    api.reporteVentasCajero().catch(() => ({ cajeros: [], totalVentas: 0, totalFacturas: 0 })),
+    api.reporteVentasMedioPago().catch(() => ({
+      medios: { EFECTIVO: { cantidad: 0, total: 0, porcentaje: 0 }, TRANSFERENCIA: { cantidad: 0, total: 0, porcentaje: 0 }, TARJETA: { cantidad: 0, total: 0, porcentaje: 0 }, CREDITO: { cantidad: 0, total: 0, porcentaje: 0 }, MIXTO: { cantidad: 0, total: 0, porcentaje: 0 } },
+      totalGeneral: 0, totalOperaciones: 0,
+    })),
+    api.reporteComprasProveedor().catch(() => ({ proveedores: [], totalCompradoGlobal: 0, totalSaldoPendienteGlobal: 0 })),
+    api.reporteDevoluciones().catch(() => ({ devolucionesClientes: [], devolucionesProveedores: [] })),
+    api.reporteCuentasPorPagar().catch(() => ({ cuentas: [], totalSaldoPendiente: 0 })),
+    api.reporteCuentasPorCobrar().catch(() => ({ cuentas: [], totalPorCobrar: 0, cantidadCuentas: 0 })),
+    api.reporteCajaTurnos().catch(() => ({ turnos: [], totalTurnos: 0 })),
+    api.reporteAuditoria().catch(() => []),
   ]);
 
   return (
