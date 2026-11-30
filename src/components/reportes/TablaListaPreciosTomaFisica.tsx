@@ -30,17 +30,25 @@ export function TablaListaPreciosTomaFisica({
             </tr>
           </thead>
           <tbody className="bg-transparent text-black text-[10px]">
-            {datosFiltrados.map((p, idx) => (
-              <tr key={p.id}>
-                <td className="border border-black py-1 px-1 text-center">{idx + 1}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{p.codigo}</td>
-                <td className="border border-black py-1 px-2 text-left">{p.nombre}</td>
-                <td className="border border-black py-1 px-1 text-center">{p.categoria}</td>
-                <td className="border border-black py-1 px-1 text-center">{p.marca || "Genérica"}</td>
-                <td className="border border-black py-1 px-1 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
-                <td className="border border-black py-1 px-2 text-center font-bold font-mono">{numero(p.precio)}</td>
+            {datosFiltrados.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="border border-black py-8 text-center text-slate-500 font-medium">
+                  No hay artículos registrados para este criterio de búsqueda o el catálogo está vacío.
+                </td>
               </tr>
-            ))}
+            ) : (
+              datosFiltrados.map((p, idx) => (
+                <tr key={p.id}>
+                  <td className="border border-black py-1 px-1 text-center">{idx + 1}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{p.codigo}</td>
+                  <td className="border border-black py-1 px-2 text-left">{p.nombre}</td>
+                  <td className="border border-black py-1 px-1 text-center">{p.categoria}</td>
+                  <td className="border border-black py-1 px-1 text-center">{p.marca || "Genérica"}</td>
+                  <td className="border border-black py-1 px-1 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
+                  <td className="border border-black py-1 px-2 text-center font-bold font-mono">{numero(p.precio)}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -62,17 +70,25 @@ export function TablaListaPreciosTomaFisica({
           </tr>
         </thead>
         <tbody className="bg-transparent text-black text-[10px]">
-          {datosFiltrados.map((p, idx) => (
-            <tr key={p.id}>
-              <td className="border border-black py-1 px-1 text-center">{idx + 1}</td>
-              <td className="border border-black py-1 px-1 text-center font-mono">{p.codigo}</td>
-              <td className="border border-black py-1 px-2 text-left">{p.nombre} {p.marca ? `(${p.marca})` : ""}</td>
-              <td className="border border-black py-1 px-1 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
-              <td className="border border-black py-1 px-1 text-center font-bold font-mono">{p.stockActual}</td>
-              <td className="border border-black py-2 px-2 text-center font-mono bg-slate-50/20"></td>
-              <td className="border border-black py-1 px-2 text-left text-[9.5px]"></td>
+          {datosFiltrados.length === 0 ? (
+            <tr>
+              <td colSpan={7} className="border border-black py-8 text-center text-slate-500 font-medium">
+                No hay artículos registrados para este criterio de búsqueda o el catálogo está vacío.
+              </td>
             </tr>
-          ))}
+          ) : (
+            datosFiltrados.map((p, idx) => (
+              <tr key={p.id}>
+                <td className="border border-black py-1 px-1 text-center">{idx + 1}</td>
+                <td className="border border-black py-1 px-1 text-center font-mono">{p.codigo}</td>
+                <td className="border border-black py-1 px-2 text-left">{p.nombre} {p.marca ? `(${p.marca})` : ""}</td>
+                <td className="border border-black py-1 px-1 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
+                <td className="border border-black py-1 px-1 text-center font-bold font-mono">{p.stockActual}</td>
+                <td className="border border-black py-2 px-2 text-center font-mono bg-slate-50/20"></td>
+                <td className="border border-black py-1 px-2 text-left text-[9.5px]"></td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

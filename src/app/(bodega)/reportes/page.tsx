@@ -22,7 +22,7 @@ export default async function ReportesPage() {
     cajaTurnos,
     auditoria,
   ] = await Promise.all([
-    api.catalogo(),
+    api.catalogo().catch(() => []),
     api.categorias().catch(() => [
       "Ferretería General",
       "Herramientas",

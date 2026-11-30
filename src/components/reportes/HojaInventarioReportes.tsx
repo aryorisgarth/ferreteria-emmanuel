@@ -46,21 +46,29 @@ export function HojaInventarioReportes({
             </tr>
           </thead>
           <tbody className="bg-transparent text-black text-[10.5px]">
-            {datosFiltrados.map((p, idx) => (
-              <tr key={p.id} className="hover:bg-slate-50/40">
-                <td className="border border-black py-1 px-1.5 text-center">{idx + 1}</td>
-                <td className="border border-black py-1 px-2 text-center font-mono font-medium">{p.codigo}</td>
-                <td className="border border-black py-1 px-3 text-left font-semibold">{p.nombre}</td>
-                <td className="border border-black py-1 px-2 text-center text-slate-700">{p.marca || "Genérica"}</td>
-                <td className="border border-black py-1 px-2 text-center text-slate-700">{p.categoria}</td>
-                <td className="border border-black py-1 px-1.5 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
-                <td className="border border-black py-1 px-1.5 text-center font-mono">{p.inventarioInicial || 0}</td>
-                <td className="border border-black py-1 px-1.5 text-center font-mono">{p.totalEntradas || 0}</td>
-                <td className="border border-black py-1 px-1.5 text-center font-mono">{p.totalSalidas || 0}</td>
-                <td className="border border-black py-1 px-2 text-center font-bold font-mono text-[11px]">{p.stockActual}</td>
-                <td className="border border-black py-1 px-2 min-w-[120px]"></td>
+            {datosFiltrados.length === 0 ? (
+              <tr>
+                <td colSpan={11} className="border border-black py-8 text-center text-slate-500 font-medium">
+                  No hay artículos registrados para este criterio de búsqueda o el catálogo está vacío.
+                </td>
               </tr>
-            ))}
+            ) : (
+              datosFiltrados.map((p, idx) => (
+                <tr key={p.id} className="hover:bg-slate-50/40">
+                  <td className="border border-black py-1 px-1.5 text-center">{idx + 1}</td>
+                  <td className="border border-black py-1 px-2 text-center font-mono font-medium">{p.codigo}</td>
+                  <td className="border border-black py-1 px-3 text-left font-semibold">{p.nombre}</td>
+                  <td className="border border-black py-1 px-2 text-center text-slate-700">{p.marca || "Genérica"}</td>
+                  <td className="border border-black py-1 px-2 text-center text-slate-700">{p.categoria}</td>
+                  <td className="border border-black py-1 px-1.5 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
+                  <td className="border border-black py-1 px-1.5 text-center font-mono">{p.inventarioInicial || 0}</td>
+                  <td className="border border-black py-1 px-1.5 text-center font-mono">{p.totalEntradas || 0}</td>
+                  <td className="border border-black py-1 px-1.5 text-center font-mono">{p.totalSalidas || 0}</td>
+                  <td className="border border-black py-1 px-2 text-center font-bold font-mono text-[11px]">{p.stockActual}</td>
+                  <td className="border border-black py-1 px-2 min-w-[120px]"></td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -84,18 +92,26 @@ export function HojaInventarioReportes({
             </tr>
           </thead>
           <tbody className="bg-transparent text-black text-[10px]">
-            {datosFiltrados.map((p, idx) => (
-              <tr key={p.id}>
-                <td className="border border-black py-1 px-1 text-center">{idx + 1}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{p.codigo}</td>
-                <td className="border border-black py-1 px-2 text-left">{p.nombre}</td>
-                <td className="border border-black py-1 px-1 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{p.stockActual}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{numero(p.costo || 0)}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono font-bold">{numero(p.stockActual * (p.costo || 0))}</td>
-                <td className="border border-black py-1 px-1 text-center font-mono">{numero(p.precio)}</td>
+            {datosFiltrados.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="border border-black py-8 text-center text-slate-500 font-medium">
+                  No hay artículos registrados para este criterio de búsqueda o el catálogo está vacío.
+                </td>
               </tr>
-            ))}
+            ) : (
+              datosFiltrados.map((p, idx) => (
+                <tr key={p.id}>
+                  <td className="border border-black py-1 px-1 text-center">{idx + 1}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{p.codigo}</td>
+                  <td className="border border-black py-1 px-2 text-left">{p.nombre}</td>
+                  <td className="border border-black py-1 px-1 text-center">{etiquetaUnidad(p.unidadMedida)}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{p.stockActual}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{numero(p.costo || 0)}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono font-bold">{numero(p.stockActual * (p.costo || 0))}</td>
+                  <td className="border border-black py-1 px-1 text-center font-mono">{numero(p.precio)}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
